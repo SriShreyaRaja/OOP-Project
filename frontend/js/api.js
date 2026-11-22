@@ -1,5 +1,5 @@
 const USE_MOCK = false; // Flip to false on Connect Day
-const API_BASE = "http://localhost:8000/api";
+const API_BASE = `${window.location.origin}/api`; // Same server serves website and API
 
 async function apiGet(path, mockFile) {
   if (USE_MOCK) {
@@ -82,3 +82,28 @@ function renderActionButtons(containerId, incidentId, actions) {
     box.appendChild(btn);
   });
 }
+// Shared display helpers for user-supplied text in the modern views.
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[ch]));
+}
+function statusLabel(value) {
+  return String(value || 'NEW').replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+}
+function slaText(sla) {
+  if (!sla) return 'SLA not set';
+  if (sla.paused) return 'Timer paused';
+  const n = Number(sla.minutesRemaining);
+  const remaining = Number.isFinite(n) ? (n > 60 ? Math.floor(n / 60) + 'h ' + (Math.round(n) % 60) + 'm' : Math.round(n) + 'm') : '-';
+  return sla.status === 'BREACHED' ? 'SLA breached' : remaining + ' remaining';
+}
+// Navigation is still ordinary HTML links, but sign-out also clears the JWT.
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('nav a[href$="index.html"]').forEach(link => {
+    link.addEventListener('click', () => {
+      sessionStorage.removeItem('token');
+      sessionStorage.removeItem('role');
+      sessionStorage.removeItem('userName');
+      sessionStorage.removeItem('userEmail');
+    });
+  });
+});

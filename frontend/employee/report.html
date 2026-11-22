@@ -1,66 +1,77 @@
-<!DOCTYPE html>
-<html>
+<!doctype html>
+<html lang="en">
 <head>
-  <title>Report Incident</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Report an issue | I-ITSM</title>
   <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/modern.css">
 </head>
-<body class="theme-employee">
+<body class="theme-employee employee-report">
   <nav>
-    <div><strong>I-ITSM Employee Portal</strong></div>
-    <div>
-      <a href="home.html">My Incidents</a>
-      <a href="report.html">+ Report Incident</a>
-      <a href="../index.html">Logout</a>
-    </div>
+    <div><strong>I-ITSM <span class="nav-subtitle">/ My workspace</span></strong></div>
+    <div><a href="home.html">My incidents</a><a href="report.html" aria-current="page">+ Report an issue</a><a href="../index.html">Sign out</a></div>
   </nav>
-  <div class="container">
-    <h2>Report a New Incident</h2>
-    <label>Title</label><input id="title" placeholder="e.g. Payment application unavailable">
-    <label>Description</label><textarea id="desc" rows="4"></textarea>
-    <label>Affected Service</label><select id="serviceId"><option value="">-- Optional --</option></select>
-    <label>Category (leave blank for auto-categorization)</label><select id="category"><option value="">-- Auto Detect --</option></select>
-    <label>Impact</label>
-    <select id="impact">
-      <option value="LOW">LOW</option>
-      <option value="MEDIUM">MEDIUM</option>
-      <option value="HIGH">HIGH</option>
-      <option value="ORGANIZATION">ORGANIZATION</option>
-    </select>
-    <label>Urgency</label>
-    <select id="urgency">
-      <option value="LOW">LOW</option>
-      <option value="MEDIUM">MEDIUM</option>
-      <option value="HIGH">HIGH</option>
-      <option value="CRITICAL">CRITICAL</option>
-    </select>
-    <label>Affected Users</label><input type="number" id="users" value="1">
-    <button onclick="submitIncident()">Submit Incident</button>
-  </div>
+  <main class="container report-shell">
+    <a class="back-link" href="home.html">&larr; Back to my incidents</a>
+    <header class="report-heading"><span class="eyebrow">NEW SUPPORT REQUEST</span><h1>Tell us what's going on.</h1><p>We'll make sure your request reaches the right people.</p></header>
+    <div class="report-layout">
+      <form id="reportForm" class="report-form" novalidate>
+        <section class="report-section"><div class="form-section-heading"><span class="section-index">01</span><div><h2>What happened?</h2><p>The more detail you share, the easier it is to help.</p></div></div>
+          <label for="title">Give the issue a short title <span class="required">*</span></label>
+          <input id="title" maxlength="140" minlength="5" required placeholder="e.g. Can't access the payment application" autocomplete="off">
+          <label for="desc">Describe the problem <span class="required">*</span></label>
+          <textarea id="desc" rows="5" minlength="10" maxlength="3000" required placeholder="What were you trying to do? What went wrong? When did it start?"></textarea>
+          <span class="form-counter" id="descCount">0 / 3000 characters</span>
+        </section>
+        <section class="report-section"><div class="form-section-heading"><span class="section-index">02</span><div><h2>Where is the issue?</h2><p>Help us find the affected service.</p></div></div>
+          <label for="serviceId">Affected service</label><select id="serviceId"><option value="">Choose a service (or let us detect it)</option></select>
+          <label for="category">Category</label><select id="category"><option value="">Auto-detect from description</option></select>
+          <p class="form-hint">Not sure? Leave these as they are and we'll suggest the category.</p>
+        </section>
+        <section class="report-section"><div class="form-section-heading"><span class="section-index">03</span><div><h2>How urgent is it?</h2><p>These details help us set the right priority and deadline.</p></div></div>
+          <div class="form-fields-row"><div><label for="impact">Impact</label><select id="impact"><option value="LOW">Just me / low impact</option><option value="MEDIUM" selected>Some disruption</option><option value="HIGH">Major disruption</option><option value="ORGANIZATION">Organization-wide</option></select></div><div><label for="urgency">Urgency</label><select id="urgency"><option value="LOW">Can wait</option><option value="MEDIUM" selected>Normal</option><option value="HIGH">High</option><option value="CRITICAL">Critical / immediate</option></select></div></div>
+          <label for="users">Number of people affected (estimate)</label><input type="number" id="users" min="1" max="1000000" value="1" required>
+        </section>
+        <div id="reportError" class="form-error" role="alert" hidden></div>
+        <div class="report-submit-bar"><span>You'll be able to track updates after submitting.</span><button id="reportSubmit" type="submit">Submit request &rarr;</button></div>
+      </form>
+      <aside class="report-side"><div class="report-tip"><span class="eyebrow">A QUICK TIP</span><h3>Details that help</h3><p>Include any error message, the app or device involved, and whether this is affecting other people.</p><div class="tip-check">&#10003; What you were doing</div><div class="tip-check">&#10003; What you expected to happen</div><div class="tip-check">&#10003; What actually happened</div></div><div class="report-side-note"><strong>What happens after you submit?</strong><p>We'll calculate the priority, assign the right technician, and show updates in your dashboard.</p></div></aside>
+    </div>
+  </main>
   <script src="../js/api.js"></script>
   <script>
-    apiGet("/services", "services.json").then(list => {
-      list.forEach(s => serviceId.innerHTML += `<option value="${s.serviceId}">${s.name}</option>`);
-    });
-    apiGet("/categories", "categories.json").then(list => {
-      list.forEach(c => category.innerHTML += `<option value="${c}">${c}</option>`);
-    });
-    async function submitIncident() {
-      try {
-        const body = {
-          title: title.value,
-          description: desc.value,
-          serviceId: serviceId.value || null,
-          impact: impact.value,
-          urgency: urgency.value,
-          affectedUsers: Number(users.value),
-          category: category.value || null
-        };
-        await apiPost("/incidents", body);
-        location.href = "home.html";
-      } catch (e) {
-        alert(`${e.error || "Error"}: ${e.message}`);
+    'use strict';
+    const serviceField = document.getElementById('serviceId');
+    const categoryField = document.getElementById('category');
+    const desc = document.getElementById('desc');
+    desc.addEventListener('input', () => { document.getElementById('descCount').textContent = desc.value.length + ' / 3000 characters'; });
+    apiGet('/services', 'services.json').then(services => {
+      services.forEach(s => { const option = document.createElement('option'); option.value = s.serviceId; option.textContent = s.name; serviceField.appendChild(option); });
+    }).catch(() => { document.getElementById('reportError').textContent = 'Could not load services. Please reload the page.'; document.getElementById('reportError').hidden = false; });
+    apiGet('/categories', 'categories.json').then(categories => {
+      categories.forEach(c => { const option = document.createElement('option'); option.value = c; option.textContent = statusLabel(c); categoryField.appendChild(option); });
+    }).catch(() => {});
+    document.getElementById('reportForm').addEventListener('submit', async event => {
+      event.preventDefault();
+      const title = document.getElementById('title');
+      const users = document.getElementById('users');
+      const error = document.getElementById('reportError');
+      error.hidden = true;
+      if (title.value.trim().length < 5 || desc.value.trim().length < 10) {
+        error.textContent = 'Please add a title (5+ characters) and a description (10+ characters).'; error.hidden = false; return;
       }
-    }
+      if (Number(users.value) < 1 || !Number.isInteger(Number(users.value))) { error.textContent = 'Enter a valid number of people affected.'; error.hidden = false; return; }
+      const btn = document.getElementById('reportSubmit'); btn.disabled = true; btn.textContent = 'Sending request...';
+      try {
+        await apiPost('/incidents', {
+          title:title.value.trim(), description:desc.value.trim(), serviceId:serviceField.value || null,
+          impact:document.getElementById('impact').value, urgency:document.getElementById('urgency').value,
+          affectedUsers:Number(users.value), category:categoryField.value || null
+        });
+        location.assign('home.html');
+      } catch (e) { error.textContent = e.message || 'Could not submit your request. Try again.'; error.hidden = false; btn.disabled = false; btn.textContent = 'Submit request'; }
+    });
   </script>
 </body>
 </html>

@@ -369,6 +369,23 @@ class ServiceDesk:
         return new_user
 
     @_synchronized
+    def self_register_employee(self, new_user: User) -> User:
+        """Public signup is deliberately limited to EMPLOYEE accounts.
+
+        Keep validation, duplicate checks, and persistence inside the ServiceDesk
+        facade; technician/admin creation still requires the admin-only method.
+        """
+        if new_user.role != Role.EMPLOYEE:
+            raise UnauthorizedOperationError("Self-registration is only available for employees.")
+        if self._users.find_by_id(new_user.user_id):
+            raise ValidationError("Account identifier already exists. Please retry.")
+        if self._users.find_by_email(new_user.email):
+            raise ValidationError("This email is already registered. Please sign in.")
+        self._persist(new_user)
+        self._users.save(new_user)
+        return new_user
+
+    @_synchronized
     def deactivate_user(self, admin: User, user_id: str) -> None:
         admin.require(Permission.MANAGE_USERS)
         u = self.user(user_id)

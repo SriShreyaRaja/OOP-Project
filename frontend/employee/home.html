@@ -1,35 +1,86 @@
-<!DOCTYPE html>
-<html>
+<!doctype html>
+<html lang="en">
 <head>
-  <title>My Incidents</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My incidents | I-ITSM</title>
   <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/modern.css">
 </head>
-<body class="theme-employee">
+<body class="theme-employee employee-dashboard">
   <nav>
-    <div><strong>I-ITSM Employee Portal</strong></div>
-    <div>
-      <a href="home.html">My Incidents</a>
-      <a href="report.html">+ Report Incident</a>
-      <a href="../index.html">Logout</a>
-    </div>
+    <div><strong>I-ITSM <span class="nav-subtitle">/ My workspace</span></strong></div>
+    <div><a href="home.html" aria-current="page">My incidents</a><a href="report.html">+ Report an issue</a><a href="../index.html">Sign out</a></div>
   </nav>
-  <div class="container">
-    <h2>My Reported Incidents</h2>
-    <div id="list">Loading...</div>
-  </div>
+  <main class="container dashboard-shell">
+    <div class="dash-heading">
+      <div><span class="eyebrow">YOUR SUPPORT SPACE</span><h1 id="welcomeTitle">Your IT requests</h1><p>Check in on your requests or tell us what needs fixing.</p></div>
+      <a class="primary-link" href="report.html">+ New incident</a>
+    </div>
+    <div class="stats-row" aria-label="Incident summary">
+      <div class="stat-tile"><span class="stat-icon lavender">&#9679;</span><div><span class="stat-number" id="totalCount">--</span><small>Total requests</small></div></div>
+      <div class="stat-tile"><span class="stat-icon peach">&#9679;</span><div><span class="stat-number" id="activeCount">--</span><small>In progress</small></div></div>
+      <div class="stat-tile"><span class="stat-icon mint">&#10003;</span><div><span class="stat-number" id="resolvedCount">--</span><small>Resolved / closed</small></div></div>
+    </div>
+    <section class="tickets-section" aria-labelledby="listTitle">
+      <div class="section-bar"><div><h2 id="listTitle">My reported incidents</h2><p>Everything you've reported, all in one place.</p></div><span class="count-label" id="visibleCount"></span></div>
+      <div class="ticket-controls">
+        <div class="filter-pills" role="group" aria-label="Filter incidents">
+          <button class="filter-pill active" type="button" data-filter="all" aria-pressed="true">All</button>
+          <button class="filter-pill" type="button" data-filter="open" aria-pressed="false">In progress</button>
+          <button class="filter-pill" type="button" data-filter="done" aria-pressed="false">Resolved</button>
+        </div>
+        <label for="ticketSearch" class="sr-only">Search incidents</label>
+        <input id="ticketSearch" class="search-input" type="search" placeholder="Search your requests..." autocomplete="off">
+      </div>
+      <div id="list" class="ticket-grid" aria-live="polite"><div class="loading-panel">Loading your incidents...</div></div>
+    </section>
+    <aside class="help-footer"><div><strong>Need help with something else?</strong><p>Tell the IT team what's going on. We're here to help.</p></div><a href="report.html">Report an issue &rarr;</a></aside>
+  </main>
   <script src="../js/api.js"></script>
   <script>
-    apiGet("/incidents/mine", "my-incidents.json").then(items => {
-      document.getElementById("list").innerHTML = items.map(inc => `
-        <div class="card">
-          <span class="badge ${inc.priority}">${inc.priority}</span>
-          <strong>${inc.incidentId}: ${inc.title}</strong> (${inc.status})
-          <div class="why-box"><strong>Why ${inc.priority}?</strong> ${formatWhyP1(inc.priorityExplanation)}</div>
-          <div class="sla-box">SLA: ${inc.sla?.status} (${inc.sla?.minutesRemaining}m left)</div><br><br>
-          <a href="details.html?id=${inc.incidentId}">View Details & Actions →</a>
-        </div>
-      `).join("");
-    });
+    (function () {
+      'use strict';
+      const name = (sessionStorage.getItem('userName') || '').trim().split(/\s+/)[0];
+      if (name) document.getElementById('welcomeTitle').textContent = 'Hi, ' + name + '.';
+      let incidents = [], filter = 'all', query = '';
+      const doneStatuses = new Set(['RESOLVED', 'VERIFIED', 'CLOSED']);
+      const isDone = item => doneStatuses.has(item.status);
+      function ticketCard(inc) {
+        const priority = /^P[1-4]$/.test(inc.priority) ? inc.priority : 'P4';
+        const id = String(inc.incidentId || '');
+        const safeId = escapeHtml(id);
+        const label = statusLabel(inc.status);
+        return `<article class="ticket-card">
+          <div class="ticket-card-top"><span class="ticket-id">${safeId}</span><span class="badge ${priority}">${priority}</span><span class="status-chip ${isDone(inc) ? 'done' : 'active'}">${escapeHtml(label)}</span></div>
+          <h3>${escapeHtml(inc.title)}</h3>
+          <div class="ticket-fields"><span><strong>Status:</strong> ${escapeHtml(inc.status || '-')}</span><span><strong>Service:</strong> ${escapeHtml(inc.serviceName || 'Unspecified')}</span><span><strong>Category:</strong> ${escapeHtml(inc.category || 'General')}</span></div>
+          <div class="ticket-card-foot"><span class="sla-inline"><span class="sla-dot"></span>${escapeHtml(isDone(inc) ? statusLabel(inc.status) : slaText(inc.sla))}</span><a class="text-action" href="details.html?id=${encodeURIComponent(id)}">View details <span aria-hidden="true">&rarr;</span></a></div>
+        </article>`;
+      }
+      function render() {
+        const filtered = incidents.filter(item => (filter === 'all' || (filter === 'done' ? isDone(item) : !isDone(item))) &&
+          [item.title, item.incidentId, item.serviceName, item.category, item.status].some(v => String(v || '').toLowerCase().includes(query)));
+        document.getElementById('visibleCount').textContent = filtered.length + ' shown';
+        document.getElementById('list').innerHTML = filtered.length ? filtered.map(ticketCard).join('') :
+          `<div class="empty-state"><div class="empty-icon">&#10022;</div><h3>${incidents.length ? 'Nothing matches that search' : 'No incidents yet'}</h3><p>${incidents.length ? 'Try changing the filter or searching for another word.' : 'Your support requests will show up here once you report one.'}</p><a class="primary-link" href="report.html">Report an issue</a></div>`;
+      }
+      document.querySelectorAll('[data-filter]').forEach(button => button.addEventListener('click', () => {
+        filter = button.dataset.filter;
+        document.querySelectorAll('[data-filter]').forEach(b => { b.classList.toggle('active', b === button); b.setAttribute('aria-pressed', String(b === button)); });
+        render();
+      }));
+      document.getElementById('ticketSearch').addEventListener('input', event => { query = event.target.value.trim().toLowerCase(); render(); });
+      apiGet('/incidents/mine', 'my-incidents.json').then(items => {
+        incidents = Array.isArray(items) ? items.slice().sort((a, b) => String(b.createdAtIso || '').localeCompare(String(a.createdAtIso || ''))) : [];
+        document.getElementById('totalCount').textContent = incidents.length;
+        document.getElementById('activeCount').textContent = incidents.filter(i => !isDone(i)).length;
+        document.getElementById('resolvedCount').textContent = incidents.filter(isDone).length;
+        render();
+      }).catch(error => {
+        document.getElementById('list').innerHTML = `<div class="empty-state"><h3>Couldn't load your requests</h3><p>${escapeHtml(error.message || 'Sign in again or check your connection.')}</p><a href="../index.html">Back to sign in</a></div>`;
+      });
+    })();
   </script>
 </body>
 </html>

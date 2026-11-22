@@ -18,9 +18,16 @@
   <div class="container">
     <h2>System Overview</h2>
     <div id="kpis" class="card"></div>
+    
     <h3>Technician Workload Chart</h3>
-    <canvas id="workloadChart" height="100"></canvas>
+    <div class="card">
+      <!-- Wrapper div controls the chart's dimensions cleanly -->
+      <div style="position: relative; height: 350px; width: 100%;">
+        <canvas id="workloadChart"></canvas>
+      </div>
+    </div>
   </div>
+
   <script src="../js/api.js"></script>
   <script>
     apiGet("/reports/overview", "overview.json").then(o => {
@@ -31,12 +38,31 @@
         <strong>SLA Violations:</strong> ${o.slaViolations} (${o.slaCompliancePercent}% Compliance)
       `;
     });
+
     apiGet("/reports/workload", "workload.json").then(w => {
       new Chart(document.getElementById("workloadChart"), {
         type: "bar",
         data: {
           labels: w.map(x => x.name),
-          datasets: [{ label: "Workload Points", data: w.map(x => x.workloadPoints), backgroundColor: "#6d28d9" }]
+          datasets: [{
+            label: "Workload Points",
+            data: w.map(x => x.workloadPoints),
+            backgroundColor: "#6d28d9",
+            borderRadius: 6,
+            maxBarThickness: 60
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false, // Allows chart to fill the 350px wrapper properly
+          scales: {
+            y: {
+              beginAtZero: true,
+              ticks: {
+                stepSize: 1 // Prevents decimal ticks (like 2.5) for point counts
+              }
+            }
+          }
         }
       });
     });

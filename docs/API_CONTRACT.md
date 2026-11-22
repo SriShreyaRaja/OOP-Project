@@ -197,3 +197,16 @@ Background job (no endpoint): run `desk.run_monitor()` every 60 seconds.
 | `MISSING_SLA_CONFIGURATION` | 500 | No SLA policy for that priority |
 | `EXTERNAL_SERVICE_FAILURE` | 502 | Third-party (SMS/email) failure |
 | `DATABASE_FAILURE` | 503 | Database unreachable (raised by Member 3's adapter) |
+
+
+## Employee self-registration (new in updated UI)
+
+`POST /api/auth/register` (no Authorization header required)
+
+Request:
+
+```json
+{ "name": "New Employee", "email": "name@example.com", "password": "Passw0rd!" }
+```
+
+Success: HTTP 201, same `{ "token": "<JWT>", "user": { "userId", "name", "email", "role": "EMPLOYEE", "active": true } }` shape as `/api/auth/login`. Duplicate emails, invalid emails, weak passwords, and invalid names return HTTP 400 `{ "error": "INVALID_INPUT", "message": "..." }`. Signup is **employee-only**. Technicians and admins must be created by an existing authorized administrator via `/api/admin/users`. User records and password hashes persist in SQLite. No email-address verification is implemented in this course demo.

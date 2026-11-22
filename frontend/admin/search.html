@@ -44,7 +44,7 @@
     }
     runSearch();
     apiGet("/incidents/INC1001/audit", "audit.json").then(logs => {
-      document.getElementById("audit").innerHTML = logs.map(l => `<div class="card">${l.timestamp} — <strong>${l.actor}</strong> [${l.action}]: ${l.details}</div>`).join("");
+      document.getElementById("audit").innerHTML = logs.map(l => `<div class="card">${l.atDisplay || l.at || ""} — <strong>${l.actor || "System"}</strong> [${l.event || l.action || "Event"}]: ${l.description || l.details || ""}</div>`).join("");
     });
   </script>
 </body>

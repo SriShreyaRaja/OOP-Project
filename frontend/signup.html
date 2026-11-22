@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f8fc">
+  <title>Create account | I-ITSM</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/modern.css">
+</head>
+<body class="auth-page">
+  <main class="auth-layout">
+    <section class="auth-intro" aria-label="About the service desk">
+      <a class="brand-lockup" href="index.html"><span class="brand-mark">i<span>.</span></span><span>I-ITSM <small>Service desk</small></span></a>
+      <div class="auth-hero-content">
+        <span class="eyebrow">WELCOME TO THE SERVICE DESK</span>
+        <h1>Good support<br>starts <em>here.</em></h1>
+        <p>Need a hand with something at work? Make an account and we'll help you keep track.</p>
+        <div class="help-steps" aria-label="What you can do">
+          <div><span class="help-step-icon">01</span><span><strong>Report an issue</strong><small>Tell the support team what happened.</small></span></div>
+          <div><span class="help-step-icon">02</span><span><strong>Stay up to date</strong><small>Check status, priority and deadlines.</small></span></div>
+          <div><span class="help-step-icon">03</span><span><strong>Keep the conversation going</strong><small>Add notes and confirm the resolution.</small></span></div>
+        </div>
+      </div>
+      <div class="auth-footnote">Made for employees and IT teams.</div>
+    </section>
+    <section class="auth-card-wrap">
+      <div class="auth-card">
+        <div class="auth-tabs" aria-label="Account options"><a href="index.html">Sign in</a><a href="signup.html" class="active" aria-current="page">Create account</a></div>
+        <div class="auth-card-header"><span class="eyebrow">GET STARTED</span><h2>Create your account</h2><p>A few details and you're ready to go.</p></div>
+        <form id="signupForm" novalidate>
+          <label for="fullName">Your name</label>
+          <input type="text" id="fullName" autocomplete="name" placeholder="Full name" maxlength="100" required>
+          <label for="email">Work email</label>
+          <input type="email" id="email" autocomplete="email" placeholder="you@company.com" maxlength="254" required>
+          <label for="password">Create password</label>
+          <div class="password-wrap"><input type="password" id="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="At least 8 characters" required><button class="password-toggle" type="button" data-toggle-password="password" aria-label="Show password">Show</button></div>
+          <div class="input-hint">Use at least 8 characters, including a letter and a number.</div>
+          <label for="confirmPassword">Confirm password</label>
+          <div class="password-wrap"><input type="password" id="confirmPassword" autocomplete="new-password" placeholder="Enter password again" required><button class="password-toggle" type="button" data-toggle-password="confirmPassword" aria-label="Show password">Show</button></div>
+          <div id="signupError" class="form-error" role="alert" hidden></div>
+          <button class="btn-primary auth-submit" type="submit" id="signupSubmit">Create account <span aria-hidden="true">&rarr;</span></button>
+        </form>
+        <p class="auth-switch">Already have an account? <a href="index.html">Sign in</a></p>
+        <div class="auth-demo">New accounts are for employees. Technician and admin accounts are set up by your IT administrator.</div>
+      </div>
+      <p class="auth-trust">Secure passwords &middot; Personal incident history &middot; Real-time status</p>
+    </section>
+  </main>
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
+</body>
+</html>

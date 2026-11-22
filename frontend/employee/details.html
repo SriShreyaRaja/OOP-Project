@@ -1,56 +1,125 @@
-<!DOCTYPE html>
-<html>
+<!doctype html>
+<html lang="en">
 <head>
-  <title>Incident Details</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Incident details | I-ITSM</title>
   <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/modern.css">
 </head>
-<body class="theme-employee">
+<body class="theme-employee employee-details">
   <nav>
-    <div><strong>I-ITSM Employee Portal</strong></div>
-    <div>
-      <a href="home.html">My Incidents</a>
-      <a href="report.html">+ Report Incident</a>
-      <a href="../index.html">Logout</a>
-    </div>
+    <div><strong>I-ITSM <span class="nav-subtitle">/ My workspace</span></strong></div>
+    <div><a href="home.html">My incidents</a><a href="report.html">+ Report an issue</a><a href="../index.html">Sign out</a></div>
   </nav>
-  <div class="container" id="content">Loading...</div>
+  <main class="container detail-shell" id="content"><div class="loading-panel">Loading incident details...</div></main>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   <script src="../js/api.js"></script>
   <script>
-    const id = new URLSearchParams(location.search).get("id") || "INC1001";
-    Promise.all([
-      apiGet(`/incidents/${id}`, "incident.json"),
-      apiGet(`/incidents/${id}/notes`, "notes.json")
-    ]).then(([inc, notes]) => {
-      document.getElementById("content").innerHTML = `
-        <span class="badge ${inc.priority}">${inc.priority}</span> <h2>${inc.incidentId}: ${inc.title}</h2>
-        <p><strong>Status:</strong> ${inc.status} | <strong>Service:</strong> ${inc.serviceName || "N/A"} | <strong>Category:</strong> ${inc.category}</p>
-        <p>${inc.description}</p>
-        <div class="why-box"><strong>Why ${inc.priority}?</strong> ${formatWhyP1(inc.priorityExplanation)}</div>
-        <div class="sla-box">SLA: ${inc.sla.status} (${inc.sla.minutesRemaining}m left ${inc.sla.paused ? "- PAUSED" : ""})</div>
-        <h3>Available Actions</h3>
-        <div id="actions"></div>
-        <h3>Give Feedback (when Resolved/Closed)</h3>
-        <input type="number" id="rating" min="1" max="5" value="5" style="width:80px;">
-        <input id="fbComment" placeholder="Feedback comment..." style="width:60%;">
-        <button onclick="sendFeedback()">Submit Rating</button>
-        <h3>Comments / Notes</h3>
-        ${notes.map(n => `<div class="card"><strong>${n.authorName || n.author || "User"}:</strong> ${n.text}</div>`).join("")}
-        <textarea id="noteText" placeholder="Add a reply..."></textarea>
-        <button onclick="addNote()">Post Note</button>
-      `;
-      renderActionButtons("actions", inc.incidentId, inc.yourActions);
-    });
-
-    async function addNote() {
-      await apiPost(`/incidents/${id}/notes`, { text: noteText.value, internal: false });
-      location.reload();
+    'use strict';
+    const id = new URLSearchParams(location.search).get('id');
+    const finished = new Set(['RESOLVED', 'VERIFIED', 'CLOSED']);
+    const steps = ['Reported', 'Assigned', 'In progress', 'Resolved', 'Closed'];
+    function progressIndex(status) {
+      if (status === 'CLOSED') return 4;
+      if (['RESOLVED', 'VERIFIED'].includes(status)) return 3;
+      if (['IN_PROGRESS', 'AWAITING_INFO', 'ACKNOWLEDGED'].includes(status)) return 2;
+      if (status === 'ASSIGNED' || status === 'REOPENED') return 1;
+      return 0;
     }
-    async function sendFeedback() {
+    function nextStep(status) {
+      if (status === 'ASSIGNED') return 'Your request has been assigned. The support team will review it soon.';
+      if (status === 'IN_PROGRESS' || status === 'ACKNOWLEDGED') return 'A technician is working on this request. You can add more information below.';
+      if (status === 'AWAITING_INFO') return 'The support team is waiting for more information. Check your notes and reply below.';
+      if (status === 'REOPENED') return 'This request was reopened and will be reassigned to the support team.';
+      if (status === 'RESOLVED') return 'The support team has marked this as resolved. Please check the fix and confirm if it worked.';
+      if (status === 'VERIFIED') return 'Thanks for confirming the fix. You can close this request when you are ready.';
+      if (status === 'CLOSED') return 'This request is closed. Thanks for helping us improve support.';
+      return 'Your request has been received. We will update this page as it moves forward.';
+    }
+    function toast(message) {
+      const el = document.getElementById('toast');
+      el.textContent = message;
+      el.hidden = false;
+      el.classList.add('visible');
+      window.clearTimeout(toast.timer);
+      toast.timer = window.setTimeout(() => { el.hidden = true; el.classList.remove('visible'); }, 3000);
+    }
+    let currentIncident = null;
+    async function load() {
+      if (!id) { document.getElementById('content').innerHTML = '<a href="home.html">Back to my incidents</a><p>Choose an incident to see its details.</p>'; return; }
       try {
-        await apiPost(`/incidents/${id}/feedback`, { rating: Number(rating.value), comment: fbComment.value });
-        location.reload();
-      } catch (e) { alert(`${e.error}: ${e.message}`); }
+        const [inc, notes] = await Promise.all([
+          apiGet(`/incidents/${encodeURIComponent(id)}`, 'incident.json'),
+          apiGet(`/incidents/${encodeURIComponent(id)}/notes`, 'notes.json')
+        ]);
+        currentIncident = inc;
+        const priority = /^P[1-4]$/.test(inc.priority) ? inc.priority : 'P4';
+        const idx = progressIndex(inc.status);
+        const actions = Array.isArray(inc.yourActions) ? inc.yourActions : [];
+        const canRate = finished.has(inc.status) && inc.feedbackRating == null;
+        const notesList = Array.isArray(notes) ? notes : [];
+        const explain = inc.priorityExplanation || {};
+        const explanation = typeof explain === 'string' ? explain : `${explain.result || ''}${explain.formula ? ' / ' + explain.formula : ''}${explain.score != null ? ' / Score: ' + explain.score : ''}`;
+        document.title = `${inc.incidentId} | I-ITSM`;
+        document.getElementById('content').innerHTML = `
+          <a class="back-link" href="home.html">&larr; All my incidents</a>
+          <header class="detail-header"><div class="detail-topline"><span class="ticket-id">${escapeHtml(inc.incidentId)}</span><span class="badge ${priority}">${priority}</span><span class="status-chip ${finished.has(inc.status) ? 'done' : 'active'}">${escapeHtml(statusLabel(inc.status))}</span></div>
+            <h1>${escapeHtml(inc.title)}</h1>
+            <div class="detail-meta"><span><strong>Status:</strong> ${escapeHtml(inc.status)}</span><span><strong>Service:</strong> ${escapeHtml(inc.serviceName || 'Unspecified')}</span><span><strong>Category:</strong> ${escapeHtml(inc.category || 'General')}</span></div>
+            <button id="copyId" class="quiet-button" type="button">Copy incident ID</button>
+          </header>
+          <div class="progress-panel"><div class="panel-title"><h2>Request progress</h2><span class="subtle-label">${Math.min(idx + 1, 5)} of 5 steps</span></div><div class="progress-steps" aria-label="Incident progress">${steps.map((step, i) => `<div class="progress-step ${i < idx ? 'complete' : i === idx ? 'current' : ''}"><span class="step-number">${i < idx ? '&#10003;' : i + 1}</span><span>${step}</span></div>`).join('')}</div></div>
+          <div class="detail-layout">
+            <div class="detail-primary">
+              <section class="detail-panel"><div class="panel-title"><h2>About this issue</h2></div><p class="incident-description">${escapeHtml(inc.description || 'No description was added.')}</p>${inc.resolution ? `<div class="resolution-callout"><strong>Resolution</strong><p>${escapeHtml(inc.resolution)}</p></div>` : ''}</section>
+              <section class="detail-panel"><div class="panel-title"><h2>Updates &amp; messages</h2><span class="subtle-label">${notesList.length} ${notesList.length === 1 ? 'message' : 'messages'}</span></div>
+                <div class="notes-feed">${notesList.length ? notesList.map(note => `<div class="note-item"><span class="note-avatar">${escapeHtml((note.authorName || note.author || 'S').charAt(0).toUpperCase())}</span><div><div class="note-by"><strong>${escapeHtml(note.authorName || note.author || 'Support team')}</strong><span>${escapeHtml(note.createdAt || '')}</span></div><p>${escapeHtml(note.text)}</p></div></div>`).join('') : '<p class="empty-note">No messages yet. Start the conversation below.</p>'}</div>
+                ${finished.has(inc.status) ? '<p class="conversation-closed">This request has been resolved. Messages are read-only now.</p>' : `<form id="noteForm"><label for="noteText">Leave a message for the support team</label><textarea id="noteText" rows="3" maxlength="2000" placeholder="Add a helpful update or ask a question..."></textarea><div class="message-actions"><button class="quiet-button quick-reply" type="button" id="quickReply">Ask for an update</button><button type="submit" id="noteSubmit">Post message &rarr;</button></div></form>`}
+              </section>
+              ${canRate ? `<section class="detail-panel feedback-panel"><div class="panel-title"><h2>How was the support?</h2></div><p>Once the issue is fixed, your feedback helps us do better.</p><form id="feedbackForm"><div class="star-rating" role="group" aria-label="Rate support out of five">${[1,2,3,4,5].map(n => `<button type="button" data-rating="${n}" class="star-button" aria-label="${n} star${n === 1 ? '' : 's'}">&#9733;</button>`).join('')}</div><input type="hidden" id="rating" value="5"><label for="fbComment">Any comments? (optional)</label><textarea id="fbComment" rows="2" maxlength="1000" placeholder="Tell us what went well..."></textarea><button type="submit" id="feedbackSubmit">Send feedback</button></form></section>` : (inc.feedbackRating != null ? `<div class="thanks-panel">&#10003; You rated this support ${escapeHtml(inc.feedbackRating)}/5. Thank you!</div>` : '')}
+            </div>
+            <aside class="detail-aside"><section class="detail-panel aside-panel"><span class="eyebrow">WHAT'S NEXT</span><h2>${finished.has(inc.status) ? 'Almost there' : 'Support is on it'}</h2><p>${escapeHtml(nextStep(inc.status))}</p>${actions.length ? `<div class="action-group" id="actions"></div>` : ''}</section>
+              <section class="detail-panel aside-panel"><span class="eyebrow">SERVICE TARGET</span><h2>${escapeHtml(slaText(inc.sla))}</h2><p>${inc.sla?.paused ? 'The SLA timer is paused while we wait for your reply.' : 'Time remaining under the service agreement.'}</p><div class="sla-state"><span class="sla-dot"></span>${escapeHtml(statusLabel(inc.sla?.status || 'Not set'))}</div><details class="priority-detail"><summary>How was priority decided?</summary><p>${escapeHtml(explanation)}</p></details></section>
+            </aside>
+          </div>`;
+        if (actions.length) renderActionButtons('actions', inc.incidentId, actions);
+        document.getElementById('copyId').addEventListener('click', async () => {
+          try { await navigator.clipboard.writeText(inc.incidentId); toast('Incident ID copied.'); }
+          catch { toast('Incident ID: ' + inc.incidentId); }
+        });
+        if (!finished.has(inc.status)) {
+          document.getElementById('quickReply').addEventListener('click', () => { const area = document.getElementById('noteText'); area.value = 'Hi, could you please share an update on this request?'; area.focus(); });
+          document.getElementById('noteForm').addEventListener('submit', addNote);
+        }
+        if (canRate) {
+          function updateStars(value) {
+            document.getElementById('rating').value = value;
+            document.querySelectorAll('[data-rating]').forEach(btn => { btn.classList.toggle('selected', Number(btn.dataset.rating) <= value); btn.setAttribute('aria-pressed', String(Number(btn.dataset.rating) === value)); });
+          }
+          document.querySelectorAll('[data-rating]').forEach(button => button.addEventListener('click', () => updateStars(Number(button.dataset.rating))));
+          updateStars(5);
+          document.getElementById('feedbackForm').addEventListener('submit', sendFeedback);
+        }
+      } catch (error) {
+        document.getElementById('content').innerHTML = `<a href="home.html">&larr; All my incidents</a><div class="empty-state"><h3>Couldn't open this request</h3><p>${escapeHtml(error.message || 'It may no longer be available. Sign in again if needed.')}</p></div>`;
+      }
     }
+    async function addNote(event) {
+      event.preventDefault();
+      const input = document.getElementById('noteText');
+      if (!input.value.trim()) { toast('Write a message before posting.'); input.focus(); return; }
+      const btn = document.getElementById('noteSubmit'); btn.disabled = true;
+      try { await apiPost(`/incidents/${encodeURIComponent(id)}/notes`, { text: input.value.trim(), internal: false }); await load(); toast('Message posted.'); }
+      catch (error) { toast(error.message || 'Could not post the message.'); btn.disabled = false; }
+    }
+    async function sendFeedback(event) {
+      event.preventDefault();
+      const btn = document.getElementById('feedbackSubmit'); btn.disabled = true;
+      try { await apiPost(`/incidents/${encodeURIComponent(id)}/feedback`, { rating: Number(document.getElementById('rating').value), comment: document.getElementById('fbComment').value }); await load(); toast('Thanks for your feedback!'); }
+      catch (error) { toast(error.message || 'Could not send feedback.'); btn.disabled = false; }
+    }
+    load();
   </script>
 </body>
 </html>

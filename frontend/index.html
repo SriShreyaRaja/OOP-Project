@@ -1,41 +1,49 @@
-<!DOCTYPE html>
-<html>
+<!doctype html>
+<html lang="en">
 <head>
-  <title>I-ITSM Login</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f8fc">
+  <title>Sign in | I-ITSM</title>
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/modern.css">
 </head>
-<body>
-  <div class="container" style="max-width: 400px; margin-top: 80px;">
-    <h2>I-ITSM Portal Login</h2>
-    <label>Email</label>
-    <input type="email" id="email" value="ravi@corp.in">
-    <label>Password</label>
-    <input type="password" id="password" value="Passw0rd!">
-    <label>Mock Role (used only when USE_MOCK = true)</label>
-    <select id="mockRole">
-      <option value="EMPLOYEE">Employee</option>
-      <option value="TECHNICIAN">Technician</option>
-      <option value="ADMIN">Admin</option>
-    </select>
-    <button onclick="login()">Sign In</button>
-  </div>
+<body class="auth-page">
+  <main class="auth-layout">
+    <section class="auth-intro" aria-label="About the service desk">
+      <a class="brand-lockup" href="index.html"><span class="brand-mark">i<span>.</span></span><span>I-ITSM <small>Service desk</small></span></a>
+      <div class="auth-hero-content">
+        <span class="eyebrow">HELP FOR YOUR WORKDAY</span>
+        <h1>IT issues,<br><em>handled.</em></h1>
+        <p>Something not working? Report it, track the fix, and get back to what matters.</p>
+        <div class="help-steps" aria-label="How it works">
+          <div><span class="help-step-icon">01</span><span><strong>Tell us what's wrong</strong><small>Send a report in a few minutes.</small></span></div>
+          <div><span class="help-step-icon">02</span><span><strong>Follow the progress</strong><small>See who's helping and what's next.</small></span></div>
+          <div><span class="help-step-icon">03</span><span><strong>Get back on track</strong><small>Check the fix and leave feedback.</small></span></div>
+        </div>
+      </div>
+      <div class="auth-footnote">One place for your team's IT support.</div>
+    </section>
+    <section class="auth-card-wrap">
+      <div class="auth-card">
+        <div class="auth-tabs" aria-label="Account options"><a href="index.html" class="active" aria-current="page">Sign in</a><a href="signup.html">Create account</a></div>
+        <div class="auth-card-header"><span class="eyebrow">WELCOME BACK</span><h2>Sign in to your account</h2><p>Pick up where you left off.</p></div>
+        <form id="loginForm" novalidate>
+          <label for="email">Email address</label>
+          <input type="email" id="email" name="email" autocomplete="username" placeholder="you@company.com" required>
+          <label for="password">Password</label>
+          <div class="password-wrap"><input type="password" id="password" name="password" autocomplete="current-password" placeholder="Enter your password" required><button class="password-toggle" type="button" data-toggle-password="password" aria-label="Show password">Show</button></div>
+          <div id="loginError" class="form-error" role="alert" hidden></div>
+          <div id="mockRoleWrap" hidden><label for="mockRole">Demo role</label><select id="mockRole"><option value="EMPLOYEE">Employee</option><option value="TECHNICIAN">Technician</option><option value="ADMIN">Admin</option></select></div>
+          <button class="btn-primary auth-submit" type="submit" id="loginSubmit">Sign in <span aria-hidden="true">&rarr;</span></button>
+        </form>
+        <p class="auth-switch">New here? <a href="signup.html">Create an account</a></p>
+        <div class="auth-demo"><span class="demo-dot"></span> Using the team demo? Sign in with your assigned credentials.</div>
+      </div>
+      <p class="auth-trust">Secure access &middot; Role-based permissions &middot; Incident history</p>
+    </section>
+  </main>
   <script src="js/api.js"></script>
-  <script>
-    async function login() {
-      try {
-        const email = document.getElementById("email").value;
-        const password = document.getElementById("password").value;
-        const data = await apiPost("/auth/login", { email, password }, "mock/login.json");
-        sessionStorage.setItem("token", data.token);
-        const role = USE_MOCK ? document.getElementById("mockRole").value : data.user.role;
-        sessionStorage.setItem("role", role);
-        if (role === "EMPLOYEE") location.href = "employee/home.html";
-        else if (role === "TECHNICIAN") location.href = "technician/queue.html";
-        else location.href = "admin/dashboard.html";
-      } catch (e) {
-        alert(`${e.error || "Login Failed"}: ${e.message || ""}`);
-      }
-    }
-  </script>
+  <script src="js/auth.js"></script>
 </body>
 </html>

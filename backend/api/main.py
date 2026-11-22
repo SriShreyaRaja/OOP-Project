@@ -1,6 +1,7 @@
 import asyncio
 from contextlib import asynccontextmanager
 import os
+import uuid
 from datetime import datetime, timedelta, timezone
 from fastapi import Query, Response
 from itsm.domain import SearchCriteria
@@ -69,6 +70,9 @@ app.add_middleware(
 # 2. DOMAIN SETUP
 # --------------------------------------------------
 desk, storage, seeded = open_desk()
+# Member 4 integrations: TF-IDF duplicates + opt-in Discord alerts.
+from itsm.integrations import configure_member4
+configure_member4(desk)
 # --------------------------------------------------
 # 3. JWT CONFIGURATION
 # --------------------------------------------------
@@ -186,6 +190,31 @@ def login(body: LoginBody):
         "token": token,
         "user": user.to_dict()
     }
+
+
+# Employee self-registration. Admin and technician accounts remain admin-created.
+class RegisterBody(BaseModel):
+    name: str
+    email: str
+    password: str
+
+
+@app.post("/api/auth/register", status_code=201)
+def register_employee(body: RegisterBody):
+    # Bound lengths avoid accidental oversized inputs and expensive hashing.
+    from itsm.domain.exceptions import ValidationError
+    name = body.name.strip()
+    email = body.email.strip().lower()
+    if not 2 <= len(name) <= 100:
+        raise ValidationError("Name must be between 2 and 100 characters.")
+    if len(email) > 254 or len(body.password) > 128:
+        raise ValidationError("Email or password is too long.")
+    user = UserFactory.create(
+        "EMPLOYEE", f"E-{uuid.uuid4().hex[:16].upper()}",
+        name, email, body.password
+    )
+    created = desk.self_register_employee(user)
+    return {"token": create_access_token(created.user_id), "user": created.to_dict()}
 
 
 # --------------------------------------------------
